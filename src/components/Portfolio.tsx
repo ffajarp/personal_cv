@@ -21,6 +21,10 @@ type PortfolioItem = {
     code?: string
   }
   tools?: string[]
+  productionUrl?: string
+  pageDescriptions?: {
+    [key: string]: string
+  }
 }
 
 // Dummy Data
@@ -85,6 +89,45 @@ const portfolioItems: PortfolioItem[] = [
       ]
     },
     tools: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Node.js", "PostgreSQL", "Prisma ORM"]
+  },
+  {
+    id: 31,
+    title: "Company Profile - Azka Sinergi Andalan",
+    category: "Website Development",
+    description: "Company profile website untuk PT Azka Sinergi Andalan dengan fitur landing page, portfolio showcase, service catalog, testimonials, contact form, dan admin dashboard untuk content management",
+    date: "December 2026",
+    client: "PT Azka Sinergi Andalan",
+    previewType: "images",
+    previewData: {
+      images: [
+        "/acweb/home.png",
+        "/acweb/tentang.png",
+        "/acweb/servi.png",
+        "/acweb/proyek.png",
+        "/acweb/testi.png",
+        "/acweb/konten.png",
+        "/acweb/pesan.png",
+        "/acweb/brand.png",
+        "/acweb/form.png",
+        "/acweb/user.png",
+        "/acweb/dash.png"
+      ]
+    },
+    tools: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Framer Motion", "PostgreSQL"],
+    productionUrl: "https://azkasinergiandalan.com",
+    pageDescriptions: {
+      "/acweb/home.png": "Homepage - Landing page dengan hero section, company overview, dan call-to-action",
+      "/acweb/tentang.png": "Tentang Kami - Informasi lengkap mengenai visi, misi, dan profil perusahaan",
+      "/acweb/servi.png": "Layanan - Katalog layanan yang ditawarkan dengan detail deskripsi",
+      "/acweb/proyek.png": "Portfolio Proyek - Showcase proyek-proyek yang telah dikerjakan",
+      "/acweb/testi.png": "Testimoni - Testimoni dari klien dan mitra bisnis",
+      "/acweb/konten.png": "Konten Management - Halaman untuk kelola artikel dan konten website",
+      "/acweb/pesan.png": "Pesan - Inbox untuk mengelola pesan masuk dari contact form",
+      "/acweb/brand.png": "Brand Settings - Pengaturan identitas brand dan company profile",
+      "/acweb/form.png": "Form Builder - Interface untuk membuat dan kelola form dinamis",
+      "/acweb/user.png": "User Management - Kelola user admin dan permission",
+      "/acweb/dash.png": "Admin Dashboard - Dashboard overview dengan statistik dan monitoring"
+    }
   },
   {
     id: 4,
@@ -922,6 +965,20 @@ export default function Portfolio() {
                         <span>{selectedItem.client}</span>
                       </>
                     )}
+                    {selectedItem.productionUrl && (
+                      <>
+                        <span>•</span>
+                        <a 
+                          href={selectedItem.productionUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-semibold transition-colors"
+                        >
+                          <ExternalLink size={14} />
+                          <span>Visit Website</span>
+                        </a>
+                      </>
+                    )}
                   </div>
                   
                   <p className="text-slate-600 leading-relaxed">
@@ -1004,36 +1061,47 @@ export default function Portfolio() {
                           .map((img, idx) => (
                             <div
                               key={idx}
-                              className="relative group cursor-pointer overflow-hidden rounded-xl"
-                              onClick={() => setZoomedImage(img)}
+                              className="space-y-2"
                             >
-                              <img
-                                src={img}
-                                alt={`Preview ${idx + 1}`}
-                                className="w-full h-64 object-cover transition-transform duration-300 group-hover:scale-110"
-                              />
-                              
-                              {/* Badge for User/Admin */}
-                              {selectedItem.category === "Website Development" && (
-                                <div className={`absolute top-2 right-2 px-2 py-1 rounded-md text-[9px] font-bold ${
-                                  img.includes("_user") 
-                                    ? "bg-blue-500/90 text-white" 
-                                    : "bg-orange-500/90 text-white"
-                                }`}>
-                                  {img.includes("_user") ? "USER" : "ADMIN"}
-                                </div>
-                              )}
-                              
-                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center">
-                                <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 p-2 rounded-full">
-                                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-700">
-                                    <circle cx="11" cy="11" r="8"></circle>
-                                    <path d="m21 21-4.3-4.3"></path>
-                                    <line x1="11" x2="11" y1="8" y2="14"></line>
-                                    <line x1="8" x2="14" y1="11" y2="11"></line>
-                                  </svg>
+                              <div
+                                className="relative group cursor-pointer overflow-hidden rounded-xl"
+                                onClick={() => setZoomedImage(img)}
+                              >
+                                <img
+                                  src={img}
+                                  alt={`Preview ${idx + 1}`}
+                                  className="w-full h-64 object-cover transition-transform duration-300 group-hover:scale-110"
+                                />
+                                
+                                {/* Badge for User/Admin */}
+                                {selectedItem.category === "Website Development" && (
+                                  <div className={`absolute top-2 right-2 px-2 py-1 rounded-md text-[9px] font-bold ${
+                                    img.includes("_user") 
+                                      ? "bg-blue-500/90 text-white" 
+                                      : "bg-orange-500/90 text-white"
+                                  }`}>
+                                    {img.includes("_user") ? "USER" : "ADMIN"}
+                                  </div>
+                                )}
+                                
+                                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center">
+                                  <div className="opacity-0 group-hover:opacity-100 transition-opacity bg-white/90 p-2 rounded-full">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-700">
+                                      <circle cx="11" cy="11" r="8"></circle>
+                                      <path d="m21 21-4.3-4.3"></path>
+                                      <line x1="11" x2="11" y1="8" y2="14"></line>
+                                      <line x1="8" x2="14" y1="11" y2="11"></line>
+                                    </svg>
+                                  </div>
                                 </div>
                               </div>
+                              
+                              {/* Page Description */}
+                              {selectedItem.pageDescriptions && selectedItem.pageDescriptions[img] && (
+                                <p className="text-xs text-slate-600 leading-relaxed px-1">
+                                  {selectedItem.pageDescriptions[img]}
+                                </p>
+                              )}
                             </div>
                           ))}
                       </div>
