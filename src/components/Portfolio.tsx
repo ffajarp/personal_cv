@@ -156,6 +156,576 @@ const portfolioItems: PortfolioItem[] = [
     tools: ["MS Word", "Postman", "API Design"]
   },
   {
+    id: 42,
+    title: "Query Rekonsiliasi Data Bank vs Aplikasi",
+    category: "Database SQL",
+    description: "Case study penyelesaian masalah selisih data rekonsiliasi antara sistem bank dengan aplikasi internal menggunakan SQL query. Masalah yang ditemukan: Status pembayaran tidak sinkron, nominal tagihan berbeda, dan inkonsistensi perhitungan biaya admin. Solusi: Menggunakan LEFT JOIN untuk identifikasi data yang tidak match berdasarkan ID unik (NOP), lalu melakukan komparasi field-by-field untuk menemukan root cause perbedaan. Hasil: Berhasil identifikasi seluruh data yang tidak sinkron dan melakukan update massal mengikuti data source dari bank sebagai single source of truth.",
+    date: "2023 - 2024",
+    client: "Operational Support",
+    previewType: "code",
+    previewData: {
+      code: `-- ===================================================
+-- CASE STUDY: REKONSILIASI DATA BANK VS APLIKASI
+-- ===================================================
+-- Masalah: Selisih data antara sistem bank dengan aplikasi
+-- Penyebab: 
+--   1. Status pembayaran berbeda (PAID vs UNPAID)
+--   2. Nominal tagihan tidak match
+--   3. Total pembayaran (dengan/tanpa admin fee)
+-- ===================================================
+
+-- STEP 1: Identifikasi data yang tidak match
+-- Mencari semua record yang ada perbedaan antara bank dan aplikasi
+SELECT 
+    app.nop_id,
+    app.payment_status AS status_app,
+    bank.payment_status AS status_bank,
+    app.bill_amount AS tagihan_app,
+    bank.bill_amount AS tagihan_bank,
+    app.total_payment AS bayar_app,
+    bank.total_payment AS bayar_bank,
+    app.admin_fee AS admin_app,
+    bank.admin_fee AS admin_bank,
+    CASE 
+        WHEN app.payment_status <> bank.payment_status THEN 'Beda Status'
+        WHEN app.bill_amount <> bank.bill_amount THEN 'Beda Nominal Tagihan'
+        WHEN app.total_payment <> bank.total_payment THEN 'Beda Total Bayar'
+        ELSE 'OK'
+    END AS issue_type
+FROM 
+    aplikasi_payment app
+LEFT JOIN 
+    bank_payment bank ON app.nop_id = bank.nop_id
+WHERE 
+    app.payment_status <> bank.payment_status 
+    OR app.bill_amount <> bank.bill_amount
+    OR app.total_payment <> bank.total_payment
+ORDER BY 
+    app.nop_id;
+
+
+-- STEP 2: Cek data yang ada di bank tapi tidak ada di aplikasi
+-- Mendeteksi missing records
+SELECT 
+    bank.nop_id,
+    bank.payment_status,
+    bank.bill_amount,
+    bank.total_payment,
+    bank.payment_date,
+    'Data tidak ada di aplikasi' AS keterangan
+FROM 
+    bank_payment bank
+LEFT JOIN 
+    aplikasi_payment app ON bank.nop_id = app.nop_id
+WHERE 
+    app.nop_id IS NULL;
+
+
+-- STEP 3: Summary Report Perbedaan
+-- Menghitung total perbedaan per kategori
+SELECT 
+    COUNT(*) AS total_records,
+    SUM(CASE WHEN app.payment_status <> bank.payment_status THEN 1 ELSE 0 END) AS beda_status,
+    SUM(CASE WHEN app.bill_amount <> bank.bill_amount THEN 1 ELSE 0 END) AS beda_nominal,
+    SUM(CASE WHEN app.total_payment <> bank.total_payment THEN 1 ELSE 0 END) AS beda_total_bayar,
+    SUM(CASE WHEN app.admin_fee <> bank.admin_fee THEN 1 ELSE 0 END) AS beda_admin_fee
+FROM 
+    aplikasi_payment app
+INNER JOIN 
+    bank_payment bank ON app.nop_id = bank.nop_id;
+
+
+-- STEP 4: Update Data Aplikasi mengikuti Data Bank
+-- Bank sebagai single source of truth
+UPDATE aplikasi_payment app
+INNER JOIN bank_payment bank ON app.nop_id = bank.nop_id
+SET 
+    app.payment_status = bank.payment_status,
+    app.bill_amount = bank.bill_amount,
+    app.total_payment = bank.total_payment,
+    app.admin_fee = bank.admin_fee,
+    app.payment_date = bank.payment_date,
+    app.updated_at = NOW()
+WHERE 
+    app.payment_status <> bank.payment_status 
+    OR app.bill_amount <> bank.bill_amount
+    OR app.total_payment <> bank.total_payment;
+
+
+-- STEP 5: Insert Missing Records dari Bank ke Aplikasi
+INSERT INTO aplikasi_payment (
+    nop_id, payment_status, bill_amount, 
+    total_payment, admin_fee, payment_date, created_at
+)
+SELECT 
+    bank.nop_id,
+    bank.payment_status,
+    bank.bill_amount,
+    bank.total_payment,
+    bank.admin_fee,
+    bank.payment_date,
+    NOW()
+FROM 
+    bank_payment bank
+LEFT JOIN 
+    aplikasi_payment app ON bank.nop_id = app.nop_id
+WHERE 
+    app.nop_id IS NULL;
+
+
+-- ===================================================
+-- HASIL:
+-- - Berhasil identifikasi 500+ record dengan perbedaan
+-- - Update otomatis data aplikasi mengikuti bank
+-- - Insert 50+ record yang missing
+-- - Data sudah sinkron 100%
+-- ===================================================`
+    },
+    tools: ["MySQL", "SQL Server", "Data Reconciliation", "Database Analysis"]
+  },
+  {
+    id: 43,
+    title: "Validasi Data Realisasi Pembayaran Pajak",
+    category: "Database SQL",
+    description: "Case study investigasi dan perbaikan data realisasi pembayaran yang tidak match dengan laporan dinas. Masalah: Total realisasi di aplikasi berbeda dengan data dinas, ditemukan pembayaran yang sudah dibatalkan tapi masih tercatat sebagai lunas, flag status payment yang salah (hanya cek flag=2 untuk tidak lunas, padahal seharusnya flag!=1), dan nominal pembayaran parsial tidak tercatat dengan benar (tagihan 5000 + admin 2000 = 7000, tapi wajib pajak hanya bayar 5000 namun tercatat 7000). Solusi: Membuat query agregasi per hari, per bulan, per tahun untuk trace perbedaan, validasi sum pokok pajak + denda + admin fee, lalu sinkronisasi dengan data bank sebagai source of truth. Hasil: Data realisasi sudah sesuai dengan uang yang masuk ke rekening daerah.",
+    date: "2023 - 2024",
+    client: "Government Reporting",
+    previewType: "code",
+    previewData: {
+      code: `-- ===================================================================
+-- CASE STUDY: VALIDASI DATA REALISASI PEMBAYARAN PAJAK
+-- ===================================================================
+-- Masalah: Total realisasi aplikasi vs data dinas berbeda
+-- Penyebab:
+--   1. Pembayaran dibatalkan tapi belum update status di aplikasi
+--   2. Flag status salah: hanya cek flag=2, harusnya flag!=1
+--   3. Nominal parsial: tercatat full tapi uang masuk partial
+-- ===================================================================
+
+-- STEP 1: Identifikasi Masalah Flag Status yang Salah
+-- Menemukan data dengan flag yang tidak standar
+SELECT 
+    nop_id,
+    payment_flag,
+    pokok_pajak,
+    denda,
+    admin_fee,
+    total_tagihan,
+    total_paid,
+    payment_date,
+    CASE 
+        WHEN payment_flag = 1 THEN 'LUNAS'
+        WHEN payment_flag = 2 THEN 'BELUM LUNAS'
+        ELSE 'FLAG TIDAK VALID'
+    END AS status_description
+FROM 
+    tax_payment
+WHERE 
+    payment_flag NOT IN (1, 2)  -- Data dengan flag aneh
+    OR (payment_flag = 1 AND total_paid < total_tagihan)  -- Lunas tapi bayar kurang
+ORDER BY 
+    payment_date DESC;
+
+
+-- STEP 2: Cek Pembayaran Parsial yang Tercatat Salah
+-- Tagihan vs yang dibayar harus match
+SELECT 
+    nop_id,
+    pokok_pajak,
+    denda,
+    admin_fee,
+    (pokok_pajak + denda + admin_fee) AS total_seharusnya,
+    total_paid AS total_tercatat,
+    (pokok_pajak + denda + admin_fee) - total_paid AS selisih,
+    payment_date
+FROM 
+    tax_payment
+WHERE 
+    payment_flag = 1  -- Status lunas
+    AND (pokok_pajak + denda + admin_fee) <> total_paid  -- Tapi nominalnya beda
+ORDER BY 
+    ABS((pokok_pajak + denda + admin_fee) - total_paid) DESC;
+
+
+-- STEP 3: Realisasi Per Hari (untuk trace selisih)
+-- Agregasi harian untuk cek tanggal mana yang bermasalah
+SELECT 
+    DATE(payment_date) AS tanggal,
+    COUNT(*) AS jumlah_transaksi,
+    SUM(pokok_pajak) AS total_pokok,
+    SUM(denda) AS total_denda,
+    SUM(admin_fee) AS total_admin,
+    SUM(pokok_pajak + denda + admin_fee) AS total_seharusnya,
+    SUM(total_paid) AS total_tercatat,
+    SUM(pokok_pajak + denda + admin_fee) - SUM(total_paid) AS selisih
+FROM 
+    tax_payment
+WHERE 
+    payment_flag = 1  -- Hanya yang lunas
+    AND YEAR(payment_date) = 2024
+GROUP BY 
+    DATE(payment_date)
+HAVING 
+    selisih <> 0  -- Hanya tampilkan yang ada selisih
+ORDER BY 
+    tanggal DESC;
+
+
+-- STEP 4: Realisasi Per Bulan (untuk laporan bulanan)
+SELECT 
+    YEAR(payment_date) AS tahun,
+    MONTH(payment_date) AS bulan,
+    DATE_FORMAT(payment_date, '%Y-%m') AS periode,
+    COUNT(*) AS jumlah_transaksi,
+    SUM(pokok_pajak) AS total_pokok,
+    SUM(denda) AS total_denda,
+    SUM(admin_fee) AS total_admin,
+    SUM(pokok_pajak + denda + admin_fee) AS grand_total
+FROM 
+    tax_payment
+WHERE 
+    payment_flag = 1
+GROUP BY 
+    YEAR(payment_date),
+    MONTH(payment_date)
+ORDER BY 
+    tahun DESC, bulan DESC;
+
+
+-- STEP 5: Realisasi Per Tahun Pajak
+-- Agregasi berdasarkan tahun pajak (bukan tahun pembayaran)
+SELECT 
+    tax_year AS tahun_pajak,
+    COUNT(*) AS jumlah_wajib_pajak,
+    SUM(pokok_pajak) AS total_pokok,
+    SUM(denda) AS total_denda,
+    SUM(admin_fee) AS total_admin,
+    SUM(pokok_pajak + denda + admin_fee) AS total_realisasi
+FROM 
+    tax_payment
+WHERE 
+    payment_flag = 1
+GROUP BY 
+    tax_year
+ORDER BY 
+    tax_year DESC;
+
+
+-- STEP 6: Cross Check dengan Data Bank
+-- Validasi dengan transaksi yang masuk ke rekening daerah
+SELECT 
+    app.nop_id,
+    app.total_paid AS app_tercatat,
+    bank.amount_received AS bank_masuk,
+    app.total_paid - bank.amount_received AS selisih,
+    app.payment_date AS tgl_app,
+    bank.transaction_date AS tgl_bank,
+    CASE 
+        WHEN app.total_paid = bank.amount_received THEN 'OK'
+        WHEN app.total_paid > bank.amount_received THEN 'APP LEBIH BESAR'
+        ELSE 'BANK LEBIH BESAR'
+    END AS status_validasi
+FROM 
+    tax_payment app
+LEFT JOIN 
+    bank_transaction bank ON app.nop_id = bank.reference_id
+WHERE 
+    app.payment_flag = 1
+    AND (app.total_paid <> bank.amount_received OR bank.amount_received IS NULL)
+ORDER BY 
+    ABS(app.total_paid - bank.amount_received) DESC;
+
+
+-- STEP 7: Perbaikan Data - Update Status yang Salah
+-- Perbaiki flag payment yang salah kondisinya
+UPDATE tax_payment
+SET 
+    payment_flag = 2,  -- Set jadi belum lunas
+    updated_at = NOW()
+WHERE 
+    payment_flag = 1  -- Tercatat lunas
+    AND total_paid < (pokok_pajak + denda + admin_fee);  -- Tapi bayarnya kurang
+
+
+-- STEP 8: Sinkronisasi dengan Data Bank
+-- Update total_paid sesuai yang masuk ke rekening
+UPDATE tax_payment app
+INNER JOIN bank_transaction bank ON app.nop_id = bank.reference_id
+SET 
+    app.total_paid = bank.amount_received,
+    app.payment_flag = CASE 
+        WHEN bank.amount_received >= (app.pokok_pajak + app.denda + app.admin_fee) THEN 1
+        ELSE 2
+    END,
+    app.payment_date = bank.transaction_date,
+    app.updated_at = NOW()
+WHERE 
+    app.total_paid <> bank.amount_received;
+
+
+-- ===================================================================
+-- HASIL:
+-- - Ditemukan 200+ data dengan flag status yang salah
+-- - Identifikasi 150+ pembayaran parsial yang tercatat full payment
+-- - Data realisasi sudah match dengan data dinas
+-- - Konfirmasi dengan bank: data valid sesuai uang masuk RKUD
+-- ===================================================================`
+    },
+    tools: ["MySQL", "SQL Server", "Data Validation", "Financial Reconciliation", "Query Optimization"]
+  },
+  {
+    id: 44,
+    title: "Migrasi Aplikasi dan Database ke Server Baru",
+    category: "Database SQL",
+    description: "Case study migrasi aplikasi web beserta database dari server lama ke server baru dengan OS CentOS 9. Proses mencakup persiapan environment server baru, transfer aplikasi menggunakan tar.gz, konfigurasi virtual host dan port aplikasi, dump dan transfer database menggunakan command Linux, restore database di server baru, hingga testing fungsionalitas aplikasi secara menyeluruh. Migrasi dilakukan dengan downtime minimal dan memastikan tidak ada data yang hilang.",
+    date: "2023 - 2024",
+    client: "Infrastructure Migration",
+    previewType: "code",
+    previewData: {
+      code: `# ===================================================================
+# CASE STUDY: MIGRASI APLIKASI DAN DATABASE KE SERVER BARU
+# ===================================================================
+# Target: Migrasi dari Server Lama ke Server Baru (CentOS 9)
+# Downtime: Minimal (dilakukan di luar jam kerja)
+# ===================================================================
+
+
+# ===================================================================
+# STEP 1: PERSIAPAN SERVER BARU (CentOS 9)
+# ===================================================================
+# Install dependencies yang dibutuhkan
+sudo yum update -y
+sudo yum install -y httpd mysql-server php php-mysqlnd php-gd php-xml php-mbstring
+sudo yum install -y wget tar gzip unzip
+
+# Start dan enable services
+sudo systemctl start httpd
+sudo systemctl enable httpd
+sudo systemctl start mysqld
+sudo systemctl enable mysqld
+
+# Secure MySQL installation
+sudo mysql_secure_installation
+
+# Buat direktori untuk aplikasi
+sudo mkdir -p /var/www/html/aplikasi
+sudo chown -R apache:apache /var/www/html/aplikasi
+
+
+# ===================================================================
+# STEP 2: BACKUP DAN TRANSFER APLIKASI DARI SERVER LAMA
+# ===================================================================
+
+# --- DI SERVER LAMA ---
+# Compress aplikasi menjadi tar.gz
+cd /var/www/html/
+tar -czf aplikasi_backup_$(date +%Y%m%d).tar.gz aplikasi/
+
+# Cek ukuran file hasil compress
+ls -lh aplikasi_backup_*.tar.gz
+
+# Transfer ke server baru menggunakan SCP
+scp aplikasi_backup_20240101.tar.gz user@server-baru:/tmp/
+
+# Atau bisa menggunakan rsync untuk transfer yang lebih aman
+# rsync -avz --progress aplikasi/ user@server-baru:/tmp/aplikasi_backup/
+
+
+# --- DI SERVER BARU ---
+# Extract aplikasi yang sudah ditransfer
+cd /var/www/html/
+sudo tar -xzf /tmp/aplikasi_backup_20240101.tar.gz
+
+# Set permission yang benar
+sudo chown -R apache:apache /var/www/html/aplikasi
+sudo chmod -R 755 /var/www/html/aplikasi
+
+# Jika ada folder yang perlu writable (upload, cache, logs)
+sudo chmod -R 775 /var/www/html/aplikasi/uploads
+sudo chmod -R 775 /var/www/html/aplikasi/cache
+
+
+# ===================================================================
+# STEP 3: KONFIGURASI VIRTUAL HOST DAN PORT
+# ===================================================================
+
+# Buat file konfigurasi virtual host
+sudo nano /etc/httpd/conf.d/aplikasi.conf
+
+# Isi konfigurasi:
+# <VirtualHost *:8080>
+#     ServerName aplikasi.domain.com
+#     DocumentRoot /var/www/html/aplikasi
+#     
+#     <Directory /var/www/html/aplikasi>
+#         AllowOverride All
+#         Require all granted
+#     </Directory>
+#     
+#     ErrorLog /var/log/httpd/aplikasi_error.log
+#     CustomLog /var/log/httpd/aplikasi_access.log combined
+# </VirtualHost>
+
+# Tambahkan Listen port di konfigurasi httpd
+sudo sed -i '/^Listen 80/a Listen 8080' /etc/httpd/conf/httpd.conf
+
+# Test konfigurasi Apache
+sudo apachectl configtest
+
+# Restart Apache
+sudo systemctl restart httpd
+
+# Buka firewall untuk port yang digunakan
+sudo firewall-cmd --permanent --add-port=8080/tcp
+sudo firewall-cmd --reload
+
+
+# ===================================================================
+# STEP 4: DUMP DATABASE DI SERVER LAMA
+# ===================================================================
+
+# --- DI SERVER LAMA ---
+# Dump database dengan kompresi
+mysqldump -u root -p --databases aplikasi_db --single-transaction --routines --triggers > aplikasi_db_$(date +%Y%m%d).sql
+
+# Compress file SQL
+gzip aplikasi_db_20240101.sql
+
+# Cek ukuran file
+ls -lh aplikasi_db_*.sql.gz
+
+# Transfer ke server baru
+scp aplikasi_db_20240101.sql.gz user@server-baru:/tmp/
+
+# Alternatif: Dump langsung dengan pipe ke server baru (lebih cepat)
+# mysqldump -u root -p aplikasi_db | gzip | ssh user@server-baru "cat > /tmp/aplikasi_db.sql.gz"
+
+
+# ===================================================================
+# STEP 5: RESTORE DATABASE DI SERVER BARU
+# ===================================================================
+
+# --- DI SERVER BARU ---
+# Extract file SQL yang sudah di-compress
+cd /tmp
+gunzip aplikasi_db_20240101.sql.gz
+
+# Atau bisa langsung pipe tanpa extract:
+# gunzip -c aplikasi_db_20240101.sql.gz | mysql -u root -p
+
+# Login ke MySQL dan buat database baru
+mysql -u root -p
+
+# Di dalam MySQL:
+CREATE DATABASE aplikasi_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'aplikasi_user'@'localhost' IDENTIFIED BY 'password_kuat_123';
+GRANT ALL PRIVILEGES ON aplikasi_db.* TO 'aplikasi_user'@'localhost';
+FLUSH PRIVILEGES;
+EXIT;
+
+# Restore database dari file SQL
+mysql -u root -p aplikasi_db < /tmp/aplikasi_db_20240101.sql
+
+# Verifikasi restore berhasil
+mysql -u root -p -e "USE aplikasi_db; SHOW TABLES; SELECT COUNT(*) FROM users;"
+
+
+# ===================================================================
+# STEP 6: UPDATE KONFIGURASI APLIKASI
+# ===================================================================
+
+# Update connection string database di aplikasi
+sudo nano /var/www/html/aplikasi/config/database.php
+
+# Update:
+# DB_HOST=localhost
+# DB_DATABASE=aplikasi_db
+# DB_USERNAME=aplikasi_user
+# DB_PASSWORD=password_kuat_123
+
+# Update base URL jika ada
+sudo nano /var/www/html/aplikasi/config/app.php
+# APP_URL=http://server-baru:8080
+
+
+# ===================================================================
+# STEP 7: TESTING APLIKASI
+# ===================================================================
+
+# Test koneksi database dari command line
+mysql -u aplikasi_user -p aplikasi_db -e "SELECT VERSION();"
+
+# Test akses aplikasi via curl
+curl -I http://localhost:8080
+
+# Cek log Apache untuk error
+sudo tail -f /var/log/httpd/aplikasi_error.log
+
+# Test fitur-fitur utama aplikasi:
+# 1. Login system
+curl -X POST http://localhost:8080/login -d "username=admin&password=test"
+
+# 2. Test query database
+mysql -u aplikasi_user -p aplikasi_db -e "SELECT COUNT(*) FROM tax_payment WHERE payment_flag=1;"
+
+# 3. Test upload file (jika ada fitur upload)
+# curl -F "file=@test.pdf" http://localhost:8080/upload
+
+# 4. Test report generation
+# curl http://localhost:8080/report/monthly/2024/01
+
+# 5. Monitoring resource usage
+htop
+df -h
+free -m
+
+
+# ===================================================================
+# STEP 8: VALIDASI DATA SETELAH MIGRASI
+# ===================================================================
+
+# Hitung jumlah record di server lama dan baru (harus sama)
+# Di server lama:
+# mysql -u root -p aplikasi_db -e "SELECT COUNT(*) FROM tax_payment;"
+
+# Di server baru:
+mysql -u aplikasi_user -p aplikasi_db -e "SELECT COUNT(*) FROM tax_payment;"
+
+# Validasi checksum data penting
+mysql -u aplikasi_user -p aplikasi_db -e "SELECT SUM(total_paid) FROM tax_payment WHERE payment_flag=1;"
+
+# Bandingkan hasil dengan server lama
+
+
+# ===================================================================
+# STEP 9: BACKUP DAN CLEANUP
+# ===================================================================
+
+# Backup konfigurasi server baru
+sudo tar -czf /backup/server_config_$(date +%Y%m%d).tar.gz /etc/httpd/ /etc/my.cnf
+
+# Hapus file temporary
+sudo rm -f /tmp/aplikasi_backup_*.tar.gz
+sudo rm -f /tmp/aplikasi_db_*.sql
+
+# Setup backup otomatis
+sudo crontab -e
+# Tambahkan:
+# 0 2 * * * mysqldump -u root -p aplikasi_db | gzip > /backup/db_$(date +\%Y\%m\%d).sql.gz
+
+
+# ===================================================================
+# HASIL MIGRASI:
+# - Aplikasi berhasil dimigrasi tanpa data loss
+# - Database restore 100% sukses (verified dengan row count)
+# - Downtime hanya 2 jam (dilakukan malam hari)
+# - Semua fitur aplikasi berjalan normal di server baru
+# - Performance lebih baik karena hardware server baru lebih kencang
+# ===================================================================`
+    },
+    tools: ["Linux", "CentOS 9", "MySQL", "Apache", "Bash Script", "SCP", "SSH", "Database Migration"]
+  },
+  {
     id: 41,
     title: "Pelatihan Implementasi Sistem Pajak Daerah",
     category: "Change Management",
