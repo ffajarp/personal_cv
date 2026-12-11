@@ -57,6 +57,19 @@ const portfolioItems: PortfolioItem[] = [
       tools: ["AI", "Excel"]
     },
   {
+    id: 21,
+    title: "Dashboard Pembayaran Pajak Daerah",
+    category: "Data Analyst",
+    description: "Interactive business intelligence dashboard untuk monitoring dan analisis pembayaran pajak daerah. Menampilkan visualisasi data transaksi, trend pembayaran, performa per wilayah, dan insights untuk pengambilan keputusan. Project ini mendemonstrasikan full ETL pipeline: Extract data dari database production, Transform menggunakan SQL queries untuk cleaning dan aggregation, kemudian Load ke Power BI untuk visualisasi interaktif dengan filtering dinamis.",
+    date: "September 2026",
+    client: "Personal Skill Development",
+    previewType: "pdf",
+    previewData: {
+      pdfUrl: "/dashboardBI.pdf"
+    },
+    tools: ["Power BI", "SQL Server", "DAX", "ETL Process"]
+  },
+  {
     id: 3,
     title: "Website Management Garment",
     category: "Website Development",
