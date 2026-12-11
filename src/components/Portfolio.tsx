@@ -8,7 +8,7 @@ import { FileText, BarChart3, Workflow, Database, Users, ExternalLink, Play, Che
 type PortfolioItem = {
   id: number
   title: string
-  category: "Documentation" | "Data Analyst" | "System Analyst" | "Database SQL" | "Training Session" | "Website Development"
+  category: "Documentation" | "Data Analyst" | "System Analyst" | "Database SQL" | "Change Management" | "Website Development"
   description: string
   date: string
   client?: string
@@ -45,11 +45,11 @@ const portfolioItems: PortfolioItem[] = [
   },
   {
       id: 2,
-      title: "Tools Reconciliation",
+      title: "Tools Rekonsiliasi Data",
       category: "System Analyst",
-      description: "A lightweight file comparison tool that automatically detects mismatched and missing records between two datasets, built to simplify manual reconciliation work.",
-      date: "May 2026",
-      client: "Internal Tools",
+      description: "Tools sederhana untuk membandingkan dua dataset dan otomatis mendeteksi data yang tidak cocok atau hilang. Dibuat untuk mempermudah pekerjaan rekonsiliasi manual yang biasanya memakan waktu lama.",
+      date: "Mei 2026",
+      client: "Project Internal",
       previewType: "images",
       previewData: {
         images: ["/porto/tools.png","/porto/tools2.png","/porto/tools3.png","/porto/tools4.png"]
@@ -60,9 +60,9 @@ const portfolioItems: PortfolioItem[] = [
     id: 21,
     title: "Dashboard Pembayaran Pajak Daerah",
     category: "Data Analyst",
-    description: "Interactive business intelligence dashboard untuk monitoring dan analisis pembayaran pajak daerah. Menampilkan visualisasi data transaksi, trend pembayaran, performa per wilayah, dan insights untuk pengambilan keputusan. Project ini mendemonstrasikan full ETL pipeline: Extract data dari database production, Transform menggunakan SQL queries untuk cleaning dan aggregation, kemudian Load ke Power BI untuk visualisasi interaktif dengan filtering dinamis.",
+    description: "Dashboard interaktif untuk monitoring dan analisis pembayaran pajak daerah. Menampilkan visualisasi data transaksi, trend pembayaran, dan performa per wilayah yang membantu pengambilan keputusan. Project ini menunjukkan proses ETL lengkap: Extract data dari database, Transform pakai SQL untuk cleaning dan aggregasi data, lalu Load ke Power BI untuk visualisasi dengan filter yang dinamis. Data yang digunakan adalah dummy data untuk keperluan latihan skill.",
     date: "September 2026",
-    client: "Personal Skill Development",
+    client: "Project Skill Development",
     previewType: "pdf",
     previewData: {
       pdfUrl: "/dashboardBI.pdf"
@@ -71,11 +71,11 @@ const portfolioItems: PortfolioItem[] = [
   },
   {
     id: 3,
-    title: "Website Management Garment",
+    title: "Website Manajemen Garment",
     category: "Website Development",
-    description: "Full-stack web application untuk bisnis garment printing dengan fitur e-commerce, manajemen produksi, dan workflow automation",
+    description: "Aplikasi web full-stack untuk bisnis garment printing dengan fitur e-commerce lengkap, manajemen produksi, dan otomasi workflow. Mencakup sistem order online, tracking produksi, kalkulasi biaya, hingga dashboard admin untuk monitoring bisnis secara real-time.",
     date: "April 2026",
-    client: "Internal Project",
+    client: "Project Internal",
     previewType: "images",
     previewData: {
       images: [
@@ -107,8 +107,8 @@ const portfolioItems: PortfolioItem[] = [
     id: 31,
     title: "Company Profile - Azka Sinergi Andalan",
     category: "Website Development",
-    description: "Company profile website untuk PT Azka Sinergi Andalan dengan fitur landing page, portfolio showcase, service catalog, testimonials, contact form, dan admin dashboard untuk content management",
-    date: "December 2026",
+    description: "Website company profile untuk PT Azka Sinergi Andalan dengan fitur landing page yang menarik, showcase portfolio, katalog layanan, testimoni klien, contact form, dan dashboard admin untuk kelola konten website secara mandiri.",
+    date: "Desember 2026",
     client: "PT Azka Sinergi Andalan",
     previewType: "images",
     previewData: {
@@ -154,6 +154,24 @@ const portfolioItems: PortfolioItem[] = [
       pdfUrl: "/porto/WS PKB.pdf"
     },
     tools: ["MS Word", "Postman", "API Design"]
+  },
+  {
+    id: 41,
+    title: "Pelatihan Implementasi Sistem Pajak Daerah",
+    category: "Change Management",
+    description: "Sesi pelatihan dan pendampingan implementasi sistem pajak daerah untuk berbagai kabupaten dan kota di Indonesia. Materi yang disampaikan mencakup pengembangan fitur baru, perbaikan sistem, alur pembayaran online, dan best practice pengelolaan data pajak. Peserta dari tim IT dan keuangan Pemda seperti OKU Selatan, Banyuasin, dan daerah lainnya dengan rata-rata 6-8 peserta per sesi.",
+    date: "2022 - 2024",
+    client: "Berbagai Pemerintah Daerah",
+    previewType: "gallery",
+    previewData: {
+      images: [
+        "/train/1775490443659.jfif",
+        "/train/1775707836858.jfif",
+        "/train/1776659268221.jfif",
+        "/train/1792570874889.jfif"
+      ]
+    },
+    tools: ["PowerPoint", "Demo Sistem", "Fasilitasi Workshop"]
   },
   
   
@@ -632,7 +650,7 @@ const categories = [
   { name: "Data Analyst", icon: <BarChart3 size={16} />, count: portfolioItems.filter(i => i.category === "Data Analyst").length },
   { name: "System Analyst", icon: <Workflow size={16} />, count: portfolioItems.filter(i => i.category === "System Analyst").length },
   { name: "Database SQL", icon: <Database size={16} />, count: portfolioItems.filter(i => i.category === "Database SQL").length },
-  { name: "Training Session", icon: <Users size={16} />, count: portfolioItems.filter(i => i.category === "Training Session").length },
+  { name: "Change Management", icon: <Users size={16} />, count: portfolioItems.filter(i => i.category === "Change Management").length },
   { name: "Website Development", icon: <Users size={16} />, count: portfolioItems.filter(i => i.category === "Website Development").length }
 ]
 
