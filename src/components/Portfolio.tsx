@@ -126,7 +126,7 @@ const portfolioItems: PortfolioItem[] = [
         "/acweb/dash.png"
       ]
     },
-    tools: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Framer Motion", "PostgreSQL"],
+    tools: ["Laravel", "PHP", "MySQL", "Bootstrap", "jQuery", "Blade Template"],
     productionUrl: "https://azkasinergiandalan.com",
     pageDescriptions: {
       "/acweb/home.png": "Homepage - Landing page dengan hero section, company overview, dan call-to-action",
