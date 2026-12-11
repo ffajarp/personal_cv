@@ -785,7 +785,7 @@ export default function Portfolio() {
                       {item.category === "Data Analyst" && (
                         <BarChart3 className="text-cyan-300/40" size={80} strokeWidth={1.5} />
                       )}
-                      {item.category === "Training Session" && (
+                      {item.category === "Change Management" && (
                         <Users className="text-green-300/40" size={80} strokeWidth={1.5} />
                       )}
                       {item.category === "Website Development" && (
